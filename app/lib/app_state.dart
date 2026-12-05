@@ -348,7 +348,13 @@ class AppState extends ChangeNotifier {
     if (cycleGuess == null) return null;
     const windowDays = 10;
     const clusterMin = 3;
-    DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
+    // 必须换算成北京时间再取日期：库里存的是 UTC，'2026-12-16T21:59Z' 实际是北京时间 17 号。
+    // 直接取 UTC 的日会把 17 号的截止全部算到 16 号去。
+    DateTime bj(DateTime d) => d.toUtc().add(const Duration(hours: 8));
+    DateTime dayOf(DateTime d) {
+      final b = bj(d);
+      return DateTime(b.year, b.month, b.day);
+    }
     final guessDay = dayOf(cycleGuess);
     final candidates = <({DateTime date, String reason})>[];
 
@@ -360,7 +366,7 @@ class AppState extends ChangeNotifier {
         if (d.difference(guessDay).inDays.abs() <= windowDays) {
           candidates.add((
             date: d,
-            reason: '由 ${e.due.month}月${e.due.day}日 前瞻 +$s.leadDays 天推算',
+            reason: '由 ${bj(e.due).month}月${bj(e.due).day}日 前瞻 +$s.leadDays 天推算',
           ));
         }
       }
