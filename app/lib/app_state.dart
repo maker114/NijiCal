@@ -389,9 +389,12 @@ class AppState extends ChangeNotifier {
     });
 
     if (candidates.isEmpty) return null;
-    candidates.sort((a, b) =>
+    // 截止扎堆优先：那是官方公告里的硬日期；前瞻 + leadDays 只是假设。
+    final hard = candidates.where((c) => c.reason.contains('集中截止')).toList();
+    final pool = hard.isNotEmpty ? hard : candidates;
+    pool.sort((a, b) =>
         a.date.difference(guessDay).inDays.abs().compareTo(b.date.difference(guessDay).inDays.abs()));
-    return candidates.first;
+    return pool.first;
   }
 
   List<GameEvent> predictedEvents() {
