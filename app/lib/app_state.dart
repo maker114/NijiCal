@@ -333,6 +333,61 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
+  /// 用已有事件把「版本更新日」的推算收敛一下。
+  ///
+  /// 纯周期推算的问题：前瞻日期已经确认了、17 号扎堆截止了，它还是按固定周期给日期。
+  /// 这里引入两个证据源，但**只在周期推算 ±10 天内**采信，避免被无关的截止带偏：
+  ///   · 已确认的「前瞻直播」事件 + leadDays（前瞻通常比版本更新早几天）
+  ///   · 某天有 ≥3 条事件同时截止 → 次日多半就是版本更新
+  /// 多个候选时取离周期推算最近的那个。
+  ({DateTime date, String reason})? _refineUpdateDate(
+    String gameId,
+    DateTime? cycleGuess,
+    PredictionSetting s,
+  ) {
+    if (cycleGuess == null) return null;
+    const windowDays = 10;
+    const clusterMin = 3;
+    DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
+    final guessDay = dayOf(cycleGuess);
+    final candidates = <({DateTime date, String reason})>[];
+
+    for (final e in allEvents) {
+      if (e.gameId != gameId || e.predicted) continue;
+      // 证据一：已确认的前瞻
+      if (e.type == '前瞻直播') {
+        final d = dayOf(e.due).add(Duration(days: s.leadDays));
+        if (d.difference(guessDay).inDays.abs() <= windowDays) {
+          candidates.add((
+            date: d,
+            reason: '由 ${e.due.month}月${e.due.day}日 前瞻 +$s.leadDays 天推算',
+          ));
+        }
+      }
+    }
+
+    // 证据二：截止扎堆的那天，次日多半是版本更新
+    final byDay = <DateTime, int>{};
+    for (final e in allEvents) {
+      if (e.gameId != gameId || e.predicted) continue;
+      if (e.start != null) continue; // 只统计「只有截止时间」的条目
+      final d = dayOf(e.due);
+      byDay[d] = (byDay[d] ?? 0) + 1;
+    }
+    byDay.forEach((day, n) {
+      if (n < clusterMin) return;
+      final d = day.add(const Duration(days: 1));
+      if (d.difference(guessDay).inDays.abs() <= windowDays) {
+        candidates.add((date: d, reason: '由 ${day.month}月${day.day}日 $n 条集中截止推算'));
+      }
+    });
+
+    if (candidates.isEmpty) return null;
+    candidates.sort((a, b) =>
+        a.date.difference(guessDay).inDays.abs().compareTo(b.date.difference(guessDay).inDays.abs()));
+    return candidates.first;
+  }
+
   List<GameEvent> predictedEvents() {
     final now = DateTime.now();
     final out = <GameEvent>[];
@@ -343,9 +398,13 @@ class AppState extends ChangeNotifier {
       final game = gameMap[entry.key];
       if (game == null) continue;
 
-      // 手动指定的日期优先；否则按「上次版本更新 + 周期」推算
+      // 手动指定的日期优先；否则先按周期推算，再用前瞻/截止扎堆两个证据收敛
       final base = predictionBaseOf(entry.key);
-      final nextUpdate = setting.nextUpdateAt ?? base?.add(Duration(days: setting.cycleDays));
+      final cycleGuess = base?.add(Duration(days: setting.cycleDays));
+      final refined = setting.nextUpdateAt == null && cycleGuess != null
+          ? _refineUpdateDate(entry.key, cycleGuess, setting)
+          : null;
+      final nextUpdate = setting.nextUpdateAt ?? refined?.date ?? cycleGuess;
 
       bool confirmed(String type, DateTime day) => allEvents.any((e) =>
           e.gameId == entry.key &&
@@ -363,7 +422,10 @@ class AppState extends ChangeNotifier {
           due: nextUpdate,
           summary: setting.nextUpdateAt != null
               ? '手动指定的版本更新时间。'
-              : '按上个版本更新（${base!.month}月${base.day}日）推算：周期约 ${setting.cycleDays} 天。',
+              : refined != null
+                  ? '按上个版本更新（${base!.month}月${base.day}日）周期 ${setting.cycleDays} 天推算，'
+                      '并${refined.reason}，收敛到这一天。'
+                  : '按上个版本更新（${base!.month}月${base.day}日）推算：周期约 ${setting.cycleDays} 天。',
         ));
       }
 
