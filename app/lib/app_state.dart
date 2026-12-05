@@ -274,10 +274,15 @@ class AppState extends ChangeNotifier {
     };
   }
 
-  /// 是否是「截止」类事件：类型以结束/截止结尾，或标题以（截止）收尾
+  /// 是否是「截止」类事件：类型以结束/截止结尾，或标题以（截止）收尾，
+  /// **或者根本没有开始时间、只有结束时间**（界面会渲染成「截止 X」）。
+  ///
+  /// 最后这条是补的：模型偶尔会把只有截止时间的公告判成「卡池开始 / 活动开始」，
+  /// 类型上不算截止，但展示出来就是一条截止条目——关掉「显示截止事件」也照样出现。
   static bool isDeadlineEvent(GameEvent e) =>
       e.title.endsWith('（截止）') ||
-      const {'活动结束', '卡池结束', '兑换码截止', '补偿领取截止'}.contains(e.type);
+      const {'活动结束', '卡池结束', '兑换码截止', '补偿领取截止'}.contains(e.type) ||
+      (e.start == null && e.end != null);
 
   /// 每款游戏的预测设置
   final Map<String, PredictionSetting> predictions = {};
