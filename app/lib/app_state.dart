@@ -455,14 +455,7 @@ class AppState extends ChangeNotifier {
     return withVersion.first.version;
   }
   /// 某款游戏、且符合当前「显示截止事件」开关的日程
-  /// 某款游戏可见的事件。
-  ///
-  /// 必须和日历一样应用「显示截止事件」开关：详情页之前漏了这层过滤，
-  /// 关掉开关后「活动结束 / 卡池结束」这类条目仍然出现在游戏详情里。
-  List<GameEvent> visibleEventsOf(String gameId) => [
-        ...eventsOf(gameId),
-        ...predictedEvents().where((e) => e.gameId == gameId),
-      ].where((e) => showDeadlineEvents || !isDeadlineEvent(e)).toList();
+  List<GameEvent> visibleEventsOf(String gameId) => [...eventsOf(gameId), ...predictedEvents().where((e) => e.gameId == gameId)]
       .where((e) => showDeadlineEvents || !isDeadlineEvent(e))
       .toList();
 
