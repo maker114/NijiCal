@@ -1,7 +1,7 @@
 {
-  "version": "2.18.0",
-  "versionCode": 82,
-  "apkUrl": "https://github.com/maker114/NijiCal/releases/download/v2.18.0/NijiCal-2.18.0.apk",
-  "publishedAt": "2026-11-25",
-  "notes": "- 自动刷新播报改成三档，默认静默\n- 刷新后把整份日程交给大模型审核去重\n- 当天没给具体时刻的事件显示「进行中 / 全天」\n- 修复全量审核误合并：版本上线/维护公告、不同卡池不再被吞"
+  "version": "2.19.0",
+  "versionCode": 83,
+  "apkUrl": "https://github.com/maker114/NijiCal/releases/download/v2.19.0/NijiCal-2.19.0.apk",
+  "publishedAt": "2026-12-05",
+  "notes": "- 游戏详情页也遵守「显示截止事件」开关，只有截止时间的条目同样算截止类\n- 版本更新时间改为证据收敛：已确认前瞻推算、或某天集中截止的次日，统一按北京时间归类\n- 截止扎堆证据优先于前瞻推算"
 }
